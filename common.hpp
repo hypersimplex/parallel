@@ -35,9 +35,12 @@ public:
 
   ~LockGuard() = default;
 
-  // allow calling methods and accessing members via arrow
-  // note: don't provide TyInner& since it's hard to restrict moving it in C++
-  // if TyInner originally does allow it
+  // allow calling methods and accessing members via arrow (`->`)
+  //
+  // note: user is responsible for not moving the inner item/field out
+  // if the original TyInner or its field is movable; eg. do not do the
+  // following:
+  // `std::move(guard->field)` or `std::move(*guard.operator->())`
   TyInner *operator->() noexcept { return &mtx_wrapper->inner; }
   TyInner const *operator->() const noexcept { return &mtx_wrapper->inner; }
 
