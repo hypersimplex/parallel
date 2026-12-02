@@ -1,9 +1,92 @@
 #pragma once
 
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <utility>
+#include <vector>
+
+struct EpochInfo {
+  static constexpr uint64_t INACTIVE = std::numeric_limits<uint64_t>::max();
+
+  struct alignas(64) EpochPadded {
+    std::atomic<uint64_t> epoch{INACTIVE};
+  };
+
+  explicit EpochInfo(size_t num_threads) : epoch_local(num_threads) {}
+
+  EpochInfo(EpochInfo const &) = delete;
+  EpochInfo &operator=(EpochInfo const &) = delete;
+  EpochInfo(EpochInfo &&) = delete;
+  EpochInfo &operator=(EpochInfo &&) = delete;
+
+  uint64_t get_global_epoch() const {
+    return epoch_global.epoch.load(std::memory_order_acquire);
+  }
+
+  uint64_t get_retire_epoch() const {
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    return epoch_global.epoch.load(std::memory_order_acquire);
+  }
+
+  void mark_inactive(size_t idx_thread) {
+    epoch_local[idx_thread].epoch.store(INACTIVE, std::memory_order_release);
+  }
+
+  // sync local epoch from global epoch and return that epoch
+  uint64_t update_local_epoch(size_t idx_thread) {
+
+    uint64_t e = epoch_global.epoch.load(std::memory_order_acquire);
+
+    epoch_local[idx_thread].epoch.store(e, std::memory_order_release);
+
+    // to be correct, use a fence to ensure memory operations are not
+    // re-ordered wrt. this fence
+    //
+    // eg: for ordering between `epoch_global.epoch.load` and
+    // ListSet's `head->next.load`
+    //
+    // and ordering between `epoch_local[idx_thread].epoch.store` and
+    // ListSet's `head->next.load`
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+
+    return e;
+  }
+
+  void try_advance_epoch_global() {
+
+    uint64_t e = epoch_global.epoch.load(std::memory_order_acquire);
+
+    // ensure `epoch_global.load` before the epoch_local scan in the global
+    // seq_cst timeline
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+
+    for (auto &i : epoch_local) {
+      uint64_t e_local = i.epoch.load(std::memory_order_acquire);
+      if (e_local != INACTIVE && e_local != e) {
+        // fail
+        return;
+      }
+    }
+
+    // try advance global epoch
+    uint64_t e_global_next =
+        e + 1; // assumes uint64_t is large enough for no wrap-around
+
+    // failure for the current thread if another thread tries to advance as
+    // well, which is harmless
+    epoch_global.epoch.compare_exchange_strong(
+        e, e_global_next, std::memory_order_seq_cst, std::memory_order_relaxed);
+  }
+
+private:
+  EpochPadded epoch_global{0};
+  std::vector<EpochPadded> epoch_local;
+};
 
 template <class TyInner> class MutexWrapper;
 
