@@ -1,6 +1,7 @@
 #include <atomic>
 #include <cassert>
 #include <climits>
+#include <cstdint>
 #include <thread>
 #include <vector>
 
@@ -22,6 +23,14 @@ struct MoveOnly {
   MoveOnly &operator=(MoveOnly &&) = default;
 
   auto operator<=>(MoveOnly const &) const = default;
+};
+
+struct alignas(64) OverAligned {
+  int key = 0;
+
+  OverAligned() = default;
+  explicit OverAligned(int k) : key(k) {}
+  auto operator<=>(OverAligned const &) const = default;
 };
 
 void test_sequential() {
@@ -68,6 +77,36 @@ void test_move_only() {
   assert(l.contains(MoveOnly(1)));
   assert(l.remove(MoveOnly(1)));
   assert(!l.contains(MoveOnly(1)));
+}
+
+void test_overaligned() {
+  using Node = ListSet<OverAligned>::Node;
+  static_assert(alignof(Node) == alignof(OverAligned));
+
+  ListSet<OverAligned> l;
+
+  assert(l.add(OverAligned(2)));
+  assert(l.add(OverAligned(1)));
+
+  {
+    auto [prev, cur] = l.find(OverAligned(1));
+    assert(prev != nullptr);
+    assert(cur != nullptr);
+    assert(reinterpret_cast<uintptr_t>(prev) % alignof(Node) == 0);
+    assert(reinterpret_cast<uintptr_t>(cur) % alignof(Node) == 0);
+  }
+
+  assert(l.contains(OverAligned(1)));
+  assert(l.remove(OverAligned(1)));
+  assert(!l.contains(OverAligned(1)));
+  assert(l.contains(OverAligned(2)));
+
+  {
+    auto [prev, cur] = l.find(OverAligned(2));
+    assert(prev != nullptr);
+    assert(cur != nullptr);
+    assert(reinterpret_cast<uintptr_t>(cur) % alignof(Node) == 0);
+  }
 }
 
 void test_concurrent_shared_keys() {
@@ -152,6 +191,7 @@ void test_concurrent_disjoint_keys() {
 int main() {
   test_sequential();
   test_move_only();
+  test_overaligned();
   test_concurrent_shared_keys();
   test_concurrent_disjoint_keys();
   return 0;

@@ -27,14 +27,25 @@ template <class Ty>
            std::default_initializable<Ty>
 class ListSet {
 public:
-  // marked = not active / not alive
-  // unmarked = active/alive
-  static constexpr uintptr_t MASK_MARK = (1 << 3) - 1;
+  // reserve 1 bit to discriminate:
+  // - marked = not active / not alive
+  // - unmarked = active/alive
+  static constexpr size_t MIN_ALIGN = 2;
+  static constexpr uintptr_t MASK_MARK = uintptr_t{MIN_ALIGN - 1};
   static constexpr uintptr_t MASK_PTR = ~MASK_MARK;
-  struct alignas(8) Node {
-    std::atomic<Node *> next = nullptr;
+
+  // `Node` enforced to have max alignment of
+  // its members (eg: at least >= MIN_ALIGN)
+  struct Node {
+    // stacked `alignas` => applies the largest alignment for member `next`
+    alignas(MIN_ALIGN) alignas(std::atomic<Node *>) std::atomic<Node *> next =
+        nullptr;
+
     Ty item{};
   };
+  // make sure alignment of Node has enough space for
+  // the mask bit
+  static_assert(alignof(Node) >= MIN_ALIGN);
 
   ListSet() { head = new Node; }
 
@@ -182,7 +193,7 @@ private:
 
   static Node *set_ptr_mark_node_inactive(Node *node) {
     return reinterpret_cast<Node *>(
-        (reinterpret_cast<uintptr_t>(node) & MASK_PTR) | 0b1);
+        (reinterpret_cast<uintptr_t>(node) & MASK_PTR) | MASK_MARK);
   }
 
   static Node *set_ptr_mark_node_active(Node *node) {
