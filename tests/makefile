@@ -27,11 +27,18 @@ LIST_LF_BIN  = test_listset_lockfree.o
 LIST_LF_ASAN = test_listset_lockfree_asan.o
 LIST_LF_TSAN = test_listset_lockfree_tsan.o
 
+# 4. Locked Queue
+QUEUE_SRC  = test_queue.cpp
+QUEUE_BIN  = test_queue.o
+QUEUE_ASAN = test_queue_asan.o
+QUEUE_TSAN = test_queue_tsan.o
+
 .PHONY: all test asan tsan clean \
         ht ht-test ht-asan ht-tsan test-ht asan-ht tsan-ht \
         listset listset-test listset-asan listset-tsan test-listset asan-listset tsan-listset \
         listset-lockfree listset-lockfree-test listset-lockfree-asan listset-lockfree-tsan \
-        test-listset-lockfree asan-listset-lockfree tsan-listset-lockfree
+        test-listset-lockfree asan-listset-lockfree tsan-listset-lockfree \
+        queue queue-test queue-asan queue-tsan test-queue asan-queue tsan-queue
 
 # ============================================================================
 # Global Test Rules (All Implementations)
@@ -39,9 +46,9 @@ LIST_LF_TSAN = test_listset_lockfree_tsan.o
 
 all: test asan tsan
 
-test: ht-test listset-test listset-lockfree-test
-asan: ht-asan listset-asan listset-lockfree-asan
-tsan: ht-tsan listset-tsan listset-lockfree-tsan
+test: ht-test listset-test listset-lockfree-test queue-test
+asan: ht-asan listset-asan listset-lockfree-asan queue-asan
+tsan: ht-tsan listset-tsan listset-lockfree-tsan queue-tsan
 
 # ============================================================================
 # Selective Rules: Hash Table (ht_closed_addr_lock_coarse_gained)
@@ -96,6 +103,24 @@ listset-lockfree-asan asan-listset-lockfree:
 listset-lockfree-tsan tsan-listset-lockfree:
 	$(CXX) $(TSAN_FLAGS) $(LIST_LF_SRC) -o $(LIST_LF_TSAN)
 	$(TSAN_ENV) ./$(LIST_LF_TSAN)
+
+# ============================================================================
+# Selective Rules: Locked Queue (queue)
+# ============================================================================
+
+queue: queue-test queue-asan queue-tsan
+
+queue-test test-queue:
+	$(CXX) $(DEBUG_FLAGS) $(QUEUE_SRC) -o $(QUEUE_BIN)
+	./$(QUEUE_BIN)
+
+queue-asan asan-queue:
+	$(CXX) $(ASAN_FLAGS) $(QUEUE_SRC) -o $(QUEUE_ASAN)
+	./$(QUEUE_ASAN)
+
+queue-tsan tsan-queue:
+	$(CXX) $(TSAN_FLAGS) $(QUEUE_SRC) -o $(QUEUE_TSAN)
+	$(TSAN_ENV) ./$(QUEUE_TSAN)
 
 # ============================================================================
 # Cleanup
