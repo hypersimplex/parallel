@@ -7,6 +7,8 @@
 #include <mutex>
 #include <utility>
 
+namespace prlll {
+
 template <class TyItem> class Queue {
 public:
   struct Node {
@@ -95,3 +97,5 @@ private:
   std::mutex mtx_head;
   std::mutex mtx_tail;
 };
+
+} // namespace prlll

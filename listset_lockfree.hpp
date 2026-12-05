@@ -11,7 +11,7 @@
 //!   - remove
 //!   - contains
 //!
-//! user is responsible for setting up EpochInfo struct (see common.hpp)
+//! user is responsible for setting up prlll::EpochInfo struct (see common.hpp)
 //! and calling `update_local_epoch` on EpochInfo instance on startup
 //!
 //! user is responsible for calling the following at each thread's
@@ -19,13 +19,13 @@
 //! - epoch_info.update_local_epoch(t); // required for else global epoch would
 //! stall optionally at some quiescent interval:
 //!   - epoch_info.try_advance_epoch_global();
-//! - ListSet<Ty>::reclaim_safe(epoch_info, per_thread_recycle_list);
+//! - prlll::ListSet<Ty>::reclaim_safe(epoch_info, per_thread_recycle_list);
 //!
 //! and finally an optional helper, `drain_recycle_list`, is provided
 //! to drain the recycle list when all threads finish all operations
 //!
 //! if a thread finishes early and is inactive, use `mark_inactive`
-//! method from `EpochInfo` class to unregister the thread in EpochInfo
+//! method from `prlll::EpochInfo` class to unregister the thread in EpochInfo
 
 #pragma once
 
@@ -38,6 +38,8 @@
 #include <utility>
 
 #include "common.hpp"
+
+namespace prlll {
 
 template <class Ty>
   requires std::movable<Ty> && std::totally_ordered<Ty> &&
@@ -267,3 +269,5 @@ private:
 
   std::atomic<Node *> head;
 };
+
+} // namespace prlll

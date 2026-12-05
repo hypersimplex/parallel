@@ -11,6 +11,7 @@
 #include "ht_closed_addr_lock_coarse_gained.hpp"
 
 using namespace std;
+using namespace prlll;
 
 // ============================================================================
 // Large Value Payloads for Stress Testing Move/Copy Semantics & Memory Safety

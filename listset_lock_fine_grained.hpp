@@ -20,6 +20,8 @@
 
 #include "common.hpp"
 
+namespace prlll {
+
 template <class Ty>
   requires std::movable<Ty> && std::totally_ordered<Ty> &&
            std::default_initializable<Ty>
@@ -155,3 +157,5 @@ private:
   // internally keep an ordering (<=) wrt. Ty
   std::shared_ptr<ProtectedNode> head;
 };
+
+} // namespace prlll

@@ -9,6 +9,7 @@
 #include "listset_lockfree.hpp"
 
 using namespace std;
+using namespace prlll;
 
 struct MoveOnly {
   int key = 0;

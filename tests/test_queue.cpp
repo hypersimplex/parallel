@@ -11,6 +11,8 @@
 
 #include "queue.hpp"
 
+using namespace prlll;
+
 struct MoveOnlyPayload {
   static constexpr size_t WORDS = 64;
   inline static std::atomic<int64_t> live{0};

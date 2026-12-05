@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+namespace prlll {
+
 struct EpochInfo {
   static constexpr uint64_t INACTIVE = std::numeric_limits<uint64_t>::max();
 
@@ -169,3 +171,5 @@ private:
 
   friend class LockGuard<TyInner>;
 };
+
+} // namespace prlll

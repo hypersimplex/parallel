@@ -9,6 +9,7 @@
 #include "listset_lock_fine_grained.hpp"
 
 using namespace std;
+using namespace prlll;
 
 // ============================================================================
 // Large Movable Object (2 KB inline payload + dynamic heap vector)

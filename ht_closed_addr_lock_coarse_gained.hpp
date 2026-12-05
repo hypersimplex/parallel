@@ -17,6 +17,8 @@
 
 #include "common.hpp"
 
+namespace prlll {
+
 // open address table with linked list chain for each slot in the hash table
 // along with a lock per bucket
 template <class TyV>
@@ -377,3 +379,5 @@ private:
       std::shared_ptr<std::vector<std::shared_ptr<MutexWrapper<OwnedBucket>>>>>
       buckets;
 };
+
+} // namespace prlll
