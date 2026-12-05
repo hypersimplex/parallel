@@ -146,7 +146,7 @@ public:
     sz_buckets = num_buckets;
     auto buckets_shared = std::make_shared<
         std::vector<std::shared_ptr<MutexWrapper<OwnedBucket>>>>();
-    for (int i = 0; i < sz_buckets; ++i) {
+    for (uint64_t i = 0; i < sz_buckets; ++i) {
       // initialize bucket with a head node
       buckets_shared->emplace_back(
           std::make_shared<MutexWrapper<OwnedBucket>>());
@@ -154,13 +154,14 @@ public:
     buckets.store(buckets_shared);
   }
   void add(int key, TyV &&val) {
+    uint64_t const k = static_cast<uint64_t>(key);
     while (true) {
       // we use the pattern of atomically loading the current set
       // of buckets and operating on these
       //
       // if stale bucket is detected, we retry loading
       auto buckets_current = buckets.load();
-      auto idx = hash_to_bucket_idx(buckets_current, key);
+      auto idx = hash_to_bucket_idx(buckets_current, k);
       if (!idx) {
         continue;
       }
@@ -174,7 +175,7 @@ public:
         if (guard->is_migrated()) {
           continue;
         }
-        new_insert = guard->insert(key, std::move(val));
+        new_insert = guard->insert(k, std::move(val));
       }
       if (new_insert) {
         sz_total.fetch_add(1, std::memory_order_relaxed);
@@ -187,9 +188,10 @@ public:
   // cloning get, since it's usually dangerous to give back a reference in
   // multi-threaded context
   std::optional<TyV> get(int const &key) {
+    uint64_t const k = static_cast<uint64_t>(key);
     while (true) {
       auto buckets_current = buckets.load();
-      auto idx = hash_to_bucket_idx(buckets_current, key);
+      auto idx = hash_to_bucket_idx(buckets_current, k);
       if (!idx) {
         continue;
       }
@@ -201,7 +203,7 @@ public:
       if (guard->is_migrated()) {
         continue;
       }
-      auto node = guard->find(key);
+      auto node = guard->find(k);
       if (!node) {
         return std::nullopt;
       }
@@ -211,9 +213,10 @@ public:
   }
 
   bool contains(int const &key) {
+    uint64_t const k = static_cast<uint64_t>(key);
     while (true) {
       auto buckets_current = buckets.load();
-      auto idx = hash_to_bucket_idx(buckets_current, key);
+      auto idx = hash_to_bucket_idx(buckets_current, k);
       if (!idx) {
         continue;
       }
@@ -225,16 +228,17 @@ public:
       if (guard->is_migrated()) {
         continue;
       }
-      auto node = guard->find(key);
+      auto node = guard->find(k);
       return node != nullptr;
     }
   }
 
   // returns removed item if it exists
   std::optional<TyV> remove(int const &key) {
+    uint64_t const k = static_cast<uint64_t>(key);
     while (true) {
       auto buckets_current = buckets.load();
-      auto idx = hash_to_bucket_idx(buckets_current, key);
+      auto idx = hash_to_bucket_idx(buckets_current, k);
       if (!idx) {
         continue;
       }
@@ -248,7 +252,7 @@ public:
         if (guard->is_migrated()) {
           continue;
         }
-        ret = std::move(guard->erase(key));
+        ret = std::move(guard->erase(k));
       }
       if (ret) {
         sz_total.fetch_sub(1, std::memory_order_relaxed);
@@ -289,7 +293,7 @@ private:
       // resize
 
       std::vector<std::shared_ptr<MutexWrapper<OwnedBucket>>> new_buckets;
-      for (int i = 0; i < sz_buckets_new; ++i) {
+      for (uint64_t i = 0; i < sz_buckets_new; ++i) {
         new_buckets.push_back(std::make_shared<MutexWrapper<OwnedBucket>>());
       }
 
