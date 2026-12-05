@@ -146,7 +146,7 @@ public:
     sz_buckets = num_buckets;
     auto buckets_shared = std::make_shared<
         std::vector<std::shared_ptr<MutexWrapper<OwnedBucket>>>>();
-    for (uint64_t i = 0; i < sz_buckets; ++i) {
+    for (uint64_t i = 0; i < num_buckets; ++i) {
       // initialize bucket with a head node
       buckets_shared->emplace_back(
           std::make_shared<MutexWrapper<OwnedBucket>>());
@@ -273,9 +273,7 @@ private:
 
       uint64_t sz_buckets_new;
 
-      float cur_sz = sz_total.load(std::memory_order_relaxed);
-      float cur_sz_buckets = sz_buckets.load(std::memory_order_relaxed);
-      float avg_per_bucket = cur_sz / cur_sz_buckets;
+      float avg_per_bucket = avg_bucket_len();
       if (avg_per_bucket > THRES_EXPAND_AVG_BUCKET_LEN) {
         sz_buckets_new = sz_buckets * 2;
       } else if (avg_per_bucket < THRES_SHRINK_AVG_BUCKET_LEN) {
@@ -334,21 +332,22 @@ private:
       resizing.store(false, std::memory_order_release);
     }
   }
+  float avg_bucket_len() const {
+    float cur_sz = static_cast<float>(sz_total.load(std::memory_order_relaxed));
+    float cur_sz_buckets =
+        static_cast<float>(sz_buckets.load(std::memory_order_relaxed));
+    return cur_sz / cur_sz_buckets;
+  }
+
   void try_resize_up() {
-    float cur_sz = sz_total.load(std::memory_order_relaxed);
-    float cur_sz_buckets = sz_buckets.load(std::memory_order_relaxed);
-    float avg_per_bucket = cur_sz / cur_sz_buckets;
-    if (avg_per_bucket < THRES_EXPAND_AVG_BUCKET_LEN) {
+    if (avg_bucket_len() < THRES_EXPAND_AVG_BUCKET_LEN) {
       return;
     }
     resize();
   }
 
   void try_resize_down() {
-    float cur_sz = sz_total.load(std::memory_order_relaxed);
-    float cur_sz_buckets = sz_buckets.load(std::memory_order_relaxed);
-    float avg_per_bucket = cur_sz / cur_sz_buckets;
-    if (avg_per_bucket > THRES_SHRINK_AVG_BUCKET_LEN) {
+    if (avg_bucket_len() > THRES_SHRINK_AVG_BUCKET_LEN) {
       return;
     }
     resize();
